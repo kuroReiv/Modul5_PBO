@@ -1,0 +1,288 @@
+import tkinter as tk
+from tkinter import messagebox, ttk
+
+# 1. Class Mahasiswa
+class Mahasiswa:
+    def __init__(self, nim, nama, jurusan, ipk):
+        self.nim = nim
+        self.nama = nama
+        self.jurusan = jurusan
+        self.ipk = float(ipk)
+
+    def info(self):
+        return f"{self.nim} | {self.nama} | {self.jurusan} | IPK: {self.ipk:.2f}"
+
+    def update_ipk(self, ipk_baru):
+        self.ipk = float(ipk_baru)
+
+
+# 5. Implementasi Aplikasi dengan Pendekatan OOP
+class SistemManajemenMahasiswa:
+    def __init__(self, root):
+        self.root = root
+        self.root.title("Sistem Manajemen Mahasiswa - STITEK")
+        self.root.geometry("780x560")
+
+        # 2a. Dictionary menyimpan objek mahasiswa dengan NIM sebagai key
+        self.data_mahasiswa = {}
+
+        # Data awal (opsional agar mudah diuji)
+        self._isi_data_dummy()
+
+        self._buat_widgets()
+        self.tampilkan_semua()
+
+    def _isi_data_dummy(self):
+        contoh = [
+            Mahasiswa("2024001", "Ahmad Fauzi", "Teknik Informatika", 3.75),
+            Mahasiswa("2024002", "Budi Santoso", "Sistem Informasi", 3.40),
+            Mahasiswa("2024003", "Citra Lestari", "Teknik Informatika", 3.92),
+        ]
+        for m in contoh:
+            self.data_mahasiswa[m.nim] = m
+
+    def _buat_widgets(self):
+        # 3a. Frame Input Data Mahasiswa
+        frame_input = tk.LabelFrame(self.root, text="Form Data Mahasiswa", padx=10, pady=10)
+        frame_input.pack(fill=tk.X, padx=10, pady=5)
+
+        tk.Label(frame_input, text="NIM:").grid(row=0, column=0, sticky=tk.W, pady=3)
+        self.entry_nim = tk.Entry(frame_input, width=25)
+        self.entry_nim.grid(row=0, column=1, padx=5, pady=3)
+
+        tk.Label(frame_input, text="Nama:").grid(row=0, column=2, sticky=tk.W, padx=(15, 0), pady=3)
+        self.entry_nama = tk.Entry(frame_input, width=30)
+        self.entry_nama.grid(row=0, column=3, padx=5, pady=3)
+
+        tk.Label(frame_input, text="Jurusan:").grid(row=1, column=0, sticky=tk.W, pady=3)
+        self.combo_jurusan = ttk.Combobox(
+            frame_input,
+            values=["Teknik Informatika", "Sistem Informasi", "Teknik Elektro", "Manajemen"],
+            width=22
+        )
+        self.combo_jurusan.grid(row=1, column=1, padx=5, pady=3)
+
+        tk.Label(frame_input, text="IPK (0.0 - 4.0):").grid(row=1, column=2, sticky=tk.W, padx=(15, 0), pady=3)
+        self.entry_ipk = tk.Entry(frame_input, width=30)
+        self.entry_ipk.grid(row=1, column=3, padx=5, pady=3)
+
+        # 3b. Tombol Operasi CRUD
+        frame_crud = tk.Frame(self.root, pady=5)
+        frame_crud.pack(fill=tk.X, padx=10)
+
+        tk.Button(frame_crud, text="Tambah (Create)", bg="#4CAF50", fg="white", command=self.tambah_mahasiswa).pack(side=tk.LEFT, padx=4)
+        tk.Button(frame_crud, text="Update Data", bg="#2196F3", fg="white", command=self.update_mahasiswa).pack(side=tk.LEFT, padx=4)
+        tk.Button(frame_crud, text="Hapus (Delete)", bg="#f44336", fg="white", command=self.hapus_mahasiswa).pack(side=tk.LEFT, padx=4)
+        tk.Button(frame_crud, text="Bersihkan Form", command=self.bersihkan_form).pack(side=tk.LEFT, padx=4)
+
+        # 3d & 3e. Frame Pencarian & Filter
+        frame_filter = tk.LabelFrame(self.root, text="Pencarian & Filter", padx=10, pady=8)
+        frame_filter.pack(fill=tk.X, padx=10, pady=5)
+
+        tk.Label(frame_filter, text="Cari (NIM/Nama):").pack(side=tk.LEFT)
+        self.entry_cari = tk.Entry(frame_filter, width=22)
+        self.entry_cari.pack(side=tk.LEFT, padx=5)
+        tk.Button(frame_filter, text="Cari", command=self.cari_mahasiswa).pack(side=tk.LEFT, padx=2)
+
+        tk.Label(frame_filter, text="  |  Filter Jurusan:").pack(side=tk.LEFT)
+        self.filter_jurusan = ttk.Combobox(
+            frame_filter,
+            values=["Semua", "Teknik Informatika", "Sistem Informasi", "Teknik Elektro", "Manajemen"],
+            state="readonly",
+            width=20
+        )
+        self.filter_jurusan.set("Semua")
+        self.filter_jurusan.pack(side=tk.LEFT, padx=5)
+        self.filter_jurusan.bind("<<ComboboxSelected>>", lambda e: self.filter_by_jurusan())
+
+        tk.Button(frame_filter, text="Reset / Tampilkan Semua", command=self.reset_tampilan).pack(side=tk.LEFT, padx=5)
+
+        # 3c. Treeview Daftar Mahasiswa
+        frame_tabel = tk.Frame(self.root, padx=10, pady=5)
+        frame_tabel.pack(fill=tk.BOTH, expand=True)
+
+        kolom = ("NIM", "Nama", "Jurusan", "IPK")
+        self.tree = ttk.Treeview(frame_tabel, columns=kolom, show="headings")
+        for col in kolom:
+            self.tree.heading(col, text=col)
+
+        self.tree.column("NIM", width=110, anchor="center")
+        self.tree.column("Nama", width=230)
+        self.tree.column("Jurusan", width=200)
+        self.tree.column("IPK", width=80, anchor="center")
+
+        scrollbar = ttk.Scrollbar(frame_tabel, orient=tk.VERTICAL, command=self.tree.yview)
+        self.tree.configure(yscroll=scrollbar.set)
+
+        self.tree.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+        scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
+
+        # Event klik baris tabel untuk mengisi form otomatis
+        self.tree.bind("<<TreeviewSelect>>", self.pilih_baris)
+
+        # 4. Frame Fitur Tambahan (Statistik & Ekspor)
+        frame_ekstra = tk.Frame(self.root, padx=10, pady=10)
+        frame_ekstra.pack(fill=tk.X)
+
+        tk.Button(frame_ekstra, text="Hitung Rata-Rata IPK", command=self.hitung_rata_ipk).pack(side=tk.LEFT, padx=4)
+        tk.Button(frame_ekstra, text="Mahasiswa IPK Tertinggi", command=self.ipk_tertinggi).pack(side=tk.LEFT, padx=4)
+        tk.Button(frame_ekstra, text="Ekspor ke File (.txt)", command=self.ekspor_txt).pack(side=tk.RIGHT, padx=4)
+
+    # 5d. Validasi Input
+    def _validasi_input(self):
+        nim = self.entry_nim.get().strip()
+        nama = self.entry_nama.get().strip()
+        jurusan = self.combo_jurusan.get().strip()
+        ipk_str = self.entry_ipk.get().strip()
+
+        if not (nim and nama and jurusan and ipk_str):
+            messagebox.showwarning("Validasi Gagal", "Semua field wajib diisi!")
+            return None
+
+        try:
+            ipk = float(ipk_str)
+            if not (0.0 <= ipk <= 4.0):
+                raise ValueError
+        except ValueError:
+            messagebox.showerror("Validasi Gagal", "IPK harus berupa angka antara 0.00 hingga 4.00!")
+            return None
+
+        return nim, nama, jurusan, ipk
+
+    # 2b. Operasi CRUD & Tampilkan
+    def tambah_mahasiswa(self):
+        valid = self._validasi_input()
+        if not valid:
+            return
+        nim, nama, jurusan, ipk = valid
+
+        if nim in self.data_mahasiswa:
+            messagebox.showerror("Duplikasi NIM", f"Mahasiswa dengan NIM {nim} sudah terdaftar!")
+            return
+
+        self.data_mahasiswa[nim] = Mahasiswa(nim, nama, jurusan, ipk)
+        self.tampilkan_semua()
+        self.bersihkan_form()
+        messagebox.showinfo("Sukses", "Data mahasiswa berhasil ditambahkan.")
+
+    def update_mahasiswa(self):
+        valid = self._validasi_input()
+        if not valid:
+            return
+        nim, nama, jurusan, ipk = valid
+
+        if nim not in self.data_mahasiswa:
+            messagebox.showerror("Tidak Ditemukan", f"NIM {nim} tidak ditemukan. Gunakan tombol Tambah untuk data baru.")
+            return
+
+        mhs = self.data_mahasiswa[nim]
+        mhs.nama = nama
+        mhs.jurusan = jurusan
+        mhs.update_ipk(ipk)
+
+        self.tampilkan_semua()
+        messagebox.showinfo("Sukses", f"Data mahasiswa NIM {nim} berhasil diperbarui.")
+
+    def hapus_mahasiswa(self):
+        selected = self.tree.selection()
+        if not selected:
+            messagebox.showwarning("Peringatan", "Pilih mahasiswa pada tabel yang ingin dihapus!")
+            return
+
+        nim = str(self.tree.item(selected[0])["values"][0])
+        if messagebox.askyesno("Konfirmasi", f"Yakin ingin menghapus data NIM {nim}?"):
+            del self.data_mahasiswa[nim]
+            self.tampilkan_semua()
+            self.bersihkan_form()
+            messagebox.showinfo("Sukses", "Data mahasiswa berhasil dihapus.")
+
+    def tampilkan_semua(self, sumber_data=None):
+        for item in self.tree.get_children():
+            self.tree.delete(item)
+
+        dataset = sumber_data if sumber_data is not None else self.data_mahasiswa.values()
+        for mhs in dataset:
+            self.tree.insert("", tk.END, values=(mhs.nim, mhs.nama, mhs.jurusan, f"{mhs.ipk:.2f}"))
+
+    def cari_mahasiswa(self):
+        keyword = self.entry_cari.get().strip().lower()
+        if not keyword:
+            self.tampilkan_semua()
+            return
+
+        hasil = [
+            mhs for mhs in self.data_mahasiswa.values()
+            if keyword in mhs.nim.lower() or keyword in mhs.nama.lower()
+        ]
+        self.tampilkan_semua(hasil)
+
+    def filter_by_jurusan(self):
+        pilihan = self.filter_jurusan.get()
+        if pilihan == "Semua":
+            self.tampilkan_semua()
+        else:
+            hasil = [mhs for mhs in self.data_mahasiswa.values() if mhs.jurusan == pilihan]
+            self.tampilkan_semua(hasil)
+
+    def reset_tampilan(self):
+        self.entry_cari.delete(0, tk.END)
+        self.filter_jurusan.set("Semua")
+        self.tampilkan_semua()
+
+    def pilih_baris(self, event):
+        selected = self.tree.selection()
+        if selected:
+            values = self.tree.item(selected[0])["values"]
+            self.bersihkan_form()
+            self.entry_nim.insert(0, values[0])
+            self.entry_nama.insert(0, values[1])
+            self.combo_jurusan.set(values[2])
+            self.entry_ipk.insert(0, values[3])
+
+    def bersihkan_form(self):
+        self.entry_nim.delete(0, tk.END)
+        self.entry_nama.delete(0, tk.END)
+        self.combo_jurusan.set("")
+        self.entry_ipk.delete(0, tk.END)
+
+    # 4a. Rata-rata IPK
+    def hitung_rata_ipk(self):
+        if not self.data_mahasiswa:
+            messagebox.showinfo("Info", "Belum ada data mahasiswa.")
+            return
+        total_ipk = sum(m.ipk for m in self.data_mahasiswa.values())
+        rata_rata = total_ipk / len(self.data_mahasiswa)
+        messagebox.showinfo("Rata-Rata IPK", f"Total Mahasiswa: {len(self.data_mahasiswa)}\nRata-rata IPK: {rata_rata:.2f}")
+
+    # 4b. Mahasiswa IPK Tertinggi
+    def ipk_tertinggi(self):
+        if not self.data_mahasiswa:
+            messagebox.showinfo("Info", "Belum ada data mahasiswa.")
+            return
+        terbaik = max(self.data_mahasiswa.values(), key=lambda m: m.ipk)
+        messagebox.showinfo("IPK Tertinggi", f"Mahasiswa dengan IPK Tertinggi:\n\n{terbaik.info()}")
+
+    # 4c. Ekspor ke File Teks
+    def ekspor_txt(self):
+        if not self.data_mahasiswa:
+            messagebox.showwarning("Peringatan", "Tidak ada data untuk diekspor.")
+            return
+
+        nama_file = "data_mahasiswa.txt"
+        with open(nama_file, "w", encoding="utf-8") as file:
+            file.write("=== LAPORAN DATA MAHASISWA ===\n")
+            file.write("=" * 55 + "\n")
+            for mhs in self.data_mahasiswa.values():
+                file.write(mhs.info() + "\n")
+            file.write("=" * 55 + "\n")
+            rata = sum(m.ipk for m in self.data_mahasiswa.values()) / len(self.data_mahasiswa)
+            file.write(f"Total Mahasiswa : {len(self.data_mahasiswa)}\n")
+            file.write(f"Rata-rata IPK   : {rata:.2f}\n")
+
+        messagebox.showinfo("Ekspor Berhasil", f"Data berhasil disimpan ke file '{nama_file}'.")
+
+
+if __name__ == "__main__":
+    root = tk.Tk()
+    app = SistemManajemenMahasiswa(root)
+    root.mainloop()
